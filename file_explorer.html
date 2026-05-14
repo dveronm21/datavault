@@ -1,0 +1,1357 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DataVault — Explorador Corporativo</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c10;
+    --surface: #111318;
+    --surface2: #181c24;
+    --border: #1e2530;
+    --border-active: #2a3545;
+    --accent: #00d4ff;
+    --accent2: #0088cc;
+    --accent-dim: rgba(0,212,255,0.08);
+    --accent-glow: rgba(0,212,255,0.15);
+    --text: #c8d8e8;
+    --text-dim: #556677;
+    --text-bright: #e8f4ff;
+    --danger: #ff4466;
+    --warn: #ffaa00;
+    --success: #00cc88;
+    --folder: #ffaa00;
+    --file: #7899bb;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    font-family: 'IBM Plex Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ─── SCANLINES overlay ─── */
+  body::before {
+    content:'';
+    position:fixed; inset:0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+    pointer-events:none; z-index:9999;
+  }
+
+  /* ─── LOGIN SCREEN ─── */
+  #login-screen {
+    display:flex; align-items:center; justify-content:center;
+    min-height:100vh;
+    background: radial-gradient(ellipse at 50% 40%, rgba(0,100,160,0.12) 0%, transparent 60%),
+                radial-gradient(ellipse at 80% 80%, rgba(0,50,100,0.08) 0%, transparent 50%);
+  }
+
+  .login-card {
+    width: 420px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 2px solid var(--accent);
+    padding: 48px 40px;
+    position: relative;
+    box-shadow: 0 0 60px rgba(0,212,255,0.05), 0 20px 60px rgba(0,0,0,0.5);
+  }
+
+  .login-card::before {
+    content:'';
+    position:absolute; top:0; left:0; right:0; height:1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity:0.6;
+  }
+
+  .logo-area {
+    display:flex; align-items:center; gap:14px;
+    margin-bottom: 36px;
+  }
+
+  .logo-icon {
+    width:40px; height:40px;
+    background: var(--accent-dim);
+    border: 1px solid var(--accent);
+    display:flex; align-items:center; justify-content:center;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:16px; font-weight:600;
+    color: var(--accent);
+  }
+
+  .logo-text h1 {
+    font-size: 18px; font-weight:600;
+    color: var(--text-bright);
+    letter-spacing:0.05em;
+  }
+  .logo-text span {
+    font-size:11px; color: var(--text-dim);
+    font-family:'IBM Plex Mono', monospace;
+    letter-spacing:0.1em;
+  }
+
+  .field-group { margin-bottom:20px; }
+
+  .field-label {
+    display:block;
+    font-size:11px; font-weight:500;
+    color: var(--text-dim);
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    margin-bottom:8px;
+    font-family:'IBM Plex Mono', monospace;
+  }
+
+  .field-input {
+    width:100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text-bright);
+    padding: 11px 14px;
+    font-size:14px;
+    font-family:'IBM Plex Sans', sans-serif;
+    outline:none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .field-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-dim);
+  }
+
+  .field-input::placeholder { color: var(--text-dim); }
+
+  .domain-badge {
+    display:flex; align-items:center; gap:8px;
+    margin-bottom:28px;
+    padding:8px 12px;
+    background: var(--accent-dim);
+    border: 1px solid var(--border-active);
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px; color: var(--accent);
+  }
+
+  .status-dot {
+    width:6px; height:6px;
+    background: var(--success);
+    border-radius:50%;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%,100%{ opacity:1; box-shadow:0 0 0 0 rgba(0,204,136,0.4); }
+    50%{ opacity:0.8; box-shadow:0 0 0 4px rgba(0,204,136,0); }
+  }
+
+  .btn-login {
+    width:100%;
+    padding:13px;
+    background: var(--accent);
+    color: var(--bg);
+    border:none; cursor:pointer;
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size:14px; font-weight:600;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    transition: all 0.2s;
+    position:relative;
+    overflow:hidden;
+  }
+
+  .btn-login:hover {
+    background: #33ddff;
+    box-shadow: 0 0 20px rgba(0,212,255,0.3);
+  }
+
+  .btn-login:active { transform:scale(0.99); }
+
+  .error-msg {
+    display:none;
+    margin-top:14px;
+    padding:10px 14px;
+    background: rgba(255,68,102,0.08);
+    border: 1px solid rgba(255,68,102,0.3);
+    font-size:12px; color: var(--danger);
+    font-family:'IBM Plex Mono', monospace;
+  }
+
+  /* ─── MAIN APP ─── */
+  #app-screen { display:none; flex-direction:column; min-height:100vh; }
+
+  /* TOPBAR */
+  .topbar {
+    height:52px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display:flex; align-items:center;
+    padding: 0 20px;
+    gap:16px;
+    flex-shrink:0;
+  }
+
+  .topbar-brand {
+    font-family:'IBM Plex Mono', monospace;
+    font-size:13px; font-weight:600;
+    color: var(--accent);
+    letter-spacing:0.1em;
+    display:flex; align-items:center; gap:8px;
+    min-width:160px;
+  }
+
+  .topbar-brand::before {
+    content:'▶';
+    font-size:8px;
+    color: var(--accent);
+  }
+
+  /* SEARCH BAR */
+  .search-container {
+    flex:1;
+    max-width:600px;
+    position:relative;
+    display:flex; align-items:center;
+  }
+
+  .search-input {
+    width:100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text-bright);
+    padding: 8px 42px 8px 14px;
+    font-size:13px;
+    font-family:'IBM Plex Sans', sans-serif;
+    outline:none;
+    transition: border-color 0.2s;
+  }
+
+  .search-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-dim);
+  }
+
+  .search-btn {
+    position:absolute; right:0;
+    height:100%; width:38px;
+    background: var(--accent);
+    border:none; cursor:pointer;
+    color: var(--bg);
+    font-size:15px;
+    display:flex; align-items:center; justify-content:center;
+    transition: background 0.15s;
+  }
+  .search-btn:hover { background:#33ddff; }
+
+  .search-filters {
+    display:flex; gap:6px; align-items:center;
+  }
+
+  .filter-chip {
+    padding:4px 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    font-size:11px;
+    font-family:'IBM Plex Mono', monospace;
+    cursor:pointer;
+    transition:all 0.15s;
+    white-space:nowrap;
+  }
+  .filter-chip:hover, .filter-chip.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-dim);
+  }
+
+  .topbar-user {
+    margin-left:auto;
+    display:flex; align-items:center; gap:10px;
+  }
+
+  .user-pill {
+    display:flex; align-items:center; gap:8px;
+    padding:5px 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    font-size:12px;
+    font-family:'IBM Plex Mono', monospace;
+  }
+
+  .user-avatar {
+    width:22px; height:22px;
+    background: var(--accent);
+    color: var(--bg);
+    font-size:10px; font-weight:700;
+    display:flex; align-items:center; justify-content:center;
+  }
+
+  .btn-logout {
+    padding:5px 12px;
+    background:transparent;
+    border:1px solid var(--border);
+    color:var(--text-dim);
+    font-size:11px; cursor:pointer;
+    font-family:'IBM Plex Mono', monospace;
+    transition:all 0.15s;
+  }
+  .btn-logout:hover { border-color:var(--danger); color:var(--danger); }
+
+  /* MAIN LAYOUT */
+  .main-layout {
+    display:flex; flex:1; overflow:hidden;
+    height: calc(100vh - 52px);
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    width:240px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    overflow-y:auto;
+    flex-shrink:0;
+    padding:16px 0;
+  }
+
+  .sidebar-section-title {
+    padding:0 16px 8px;
+    font-size:10px;
+    font-family:'IBM Plex Mono', monospace;
+    letter-spacing:0.15em;
+    color: var(--text-dim);
+    text-transform:uppercase;
+  }
+
+  .sidebar-item {
+    display:flex; align-items:center; gap:10px;
+    padding:9px 16px;
+    cursor:pointer;
+    font-size:13px;
+    color: var(--text);
+    transition: all 0.15s;
+    border-left: 2px solid transparent;
+    position:relative;
+  }
+
+  .sidebar-item:hover {
+    background: var(--accent-dim);
+    color: var(--text-bright);
+  }
+
+  .sidebar-item.active {
+    background: var(--accent-dim);
+    color: var(--accent);
+    border-left-color: var(--accent);
+  }
+
+  .sidebar-icon { font-size:14px; width:18px; text-align:center; }
+
+  .sidebar-badge {
+    margin-left:auto;
+    font-size:10px;
+    padding:1px 6px;
+    background: var(--accent-dim);
+    color: var(--accent);
+    font-family:'IBM Plex Mono', monospace;
+    border-radius:2px;
+  }
+
+  .sidebar-divider {
+    height:1px;
+    background:var(--border);
+    margin:12px 16px;
+  }
+
+  /* CONTENT AREA */
+  .content-area {
+    flex:1; overflow:hidden;
+    display:flex; flex-direction:column;
+  }
+
+  /* BREADCRUMB */
+  .breadcrumb-bar {
+    padding:10px 20px;
+    background: var(--surface);
+    border-bottom:1px solid var(--border);
+    display:flex; align-items:center; gap:0;
+    flex-shrink:0;
+    flex-wrap:wrap;
+    gap:2px;
+  }
+
+  .breadcrumb-item {
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    color: var(--text-dim);
+    cursor:pointer;
+    padding:2px 6px;
+    transition:color 0.15s;
+  }
+  .breadcrumb-item:hover { color: var(--accent); }
+  .breadcrumb-item.current { color: var(--text-bright); cursor:default; }
+  .breadcrumb-sep { color: var(--border-active); font-size:12px; }
+
+  /* FILE GRID */
+  .file-area {
+    flex:1; overflow-y:auto;
+    padding:20px;
+  }
+
+  /* TOOLBAR */
+  .file-toolbar {
+    display:flex; align-items:center; gap:10px;
+    margin-bottom:16px;
+  }
+
+  .toolbar-info {
+    font-size:12px;
+    font-family:'IBM Plex Mono', monospace;
+    color: var(--text-dim);
+  }
+
+  .view-toggle {
+    display:flex; margin-left:auto;
+    border: 1px solid var(--border);
+    overflow:hidden;
+  }
+  .view-btn {
+    padding:5px 10px;
+    background:transparent;
+    border:none; cursor:pointer;
+    font-size:13px;
+    color: var(--text-dim);
+    transition:all 0.15s;
+  }
+  .view-btn.active { background: var(--accent-dim); color: var(--accent); }
+
+  .sort-select {
+    padding:5px 10px;
+    background: var(--bg);
+    border:1px solid var(--border);
+    color: var(--text);
+    font-size:12px;
+    font-family:'IBM Plex Mono', monospace;
+    outline:none;
+    cursor:pointer;
+  }
+
+  /* FILE LIST VIEW */
+  .file-list { display:flex; flex-direction:column; gap:2px; }
+
+  .file-row {
+    display:grid;
+    grid-template-columns: 24px 1fr 120px 100px 80px;
+    align-items:center; gap:12px;
+    padding:9px 12px;
+    background: var(--surface);
+    border: 1px solid transparent;
+    cursor:pointer;
+    transition:all 0.15s;
+    font-size:13px;
+  }
+
+  .file-row:hover {
+    background: var(--surface2);
+    border-color: var(--border-active);
+  }
+
+  .file-row.selected {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+  }
+
+  .file-icon { font-size:16px; text-align:center; }
+  .file-name { color:var(--text-bright); font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .file-meta { color:var(--text-dim); font-size:11px; font-family:'IBM Plex Mono', monospace; }
+  .file-perms { font-size:10px; font-family:'IBM Plex Mono', monospace; }
+  .perm-r { color: var(--success); }
+  .perm-rw { color: var(--accent); }
+  .perm-none { color: var(--text-dim); }
+
+  /* GRID VIEW */
+  .file-grid {
+    display:grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap:12px;
+  }
+
+  .file-card {
+    background: var(--surface);
+    border:1px solid var(--border);
+    padding:16px 12px;
+    cursor:pointer;
+    text-align:center;
+    transition:all 0.15s;
+    position:relative;
+  }
+
+  .file-card:hover {
+    border-color: var(--accent);
+    background: var(--surface2);
+    box-shadow: 0 0 12px var(--accent-glow);
+    transform:translateY(-2px);
+  }
+
+  .card-icon { font-size:32px; margin-bottom:8px; }
+  .card-name {
+    font-size:12px;
+    color:var(--text-bright);
+    overflow:hidden; text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .card-size { font-size:10px; color:var(--text-dim); font-family:'IBM Plex Mono', monospace; margin-top:4px; }
+
+  /* LIST HEADER */
+  .list-header {
+    display:grid;
+    grid-template-columns: 24px 1fr 120px 100px 80px;
+    gap:12px;
+    padding:6px 12px 10px;
+    font-size:10px;
+    font-family:'IBM Plex Mono', monospace;
+    letter-spacing:0.1em;
+    color: var(--text-dim);
+    text-transform:uppercase;
+    border-bottom:1px solid var(--border);
+    margin-bottom:4px;
+  }
+
+  /* SEARCH RESULTS */
+  .search-results-header {
+    display:flex; align-items:center; gap:12px;
+    margin-bottom:16px;
+    padding-bottom:12px;
+    border-bottom:1px solid var(--border);
+  }
+
+  .results-count {
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    color: var(--text-dim);
+  }
+
+  .result-highlight {
+    background: rgba(0,212,255,0.2);
+    color: var(--accent);
+    padding:0 2px;
+  }
+
+  /* STATUS BAR */
+  .statusbar {
+    height:26px;
+    background: var(--surface);
+    border-top:1px solid var(--border);
+    display:flex; align-items:center;
+    padding:0 16px;
+    gap:20px;
+    flex-shrink:0;
+  }
+
+  .statusbar-item {
+    font-size:11px;
+    font-family:'IBM Plex Mono', monospace;
+    color: var(--text-dim);
+    display:flex; align-items:center; gap:6px;
+  }
+
+  .status-indicator {
+    width:5px; height:5px;
+    border-radius:50%;
+  }
+  .status-ok { background: var(--success); }
+  .status-warn { background: var(--warn); }
+
+  /* DETAIL PANEL */
+  .detail-panel {
+    width:260px;
+    background: var(--surface);
+    border-left:1px solid var(--border);
+    overflow-y:auto;
+    flex-shrink:0;
+    transition:width 0.2s;
+  }
+
+  .detail-panel.hidden { width:0; overflow:hidden; }
+
+  .detail-header {
+    padding:16px;
+    border-bottom:1px solid var(--border);
+    font-size:12px;
+    font-family:'IBM Plex Mono', monospace;
+    letter-spacing:0.1em;
+    color: var(--text-dim);
+    text-transform:uppercase;
+    display:flex; justify-content:space-between; align-items:center;
+  }
+
+  .detail-close {
+    background:none; border:none;
+    color:var(--text-dim); cursor:pointer; font-size:14px;
+  }
+  .detail-close:hover { color:var(--accent); }
+
+  .detail-icon { font-size:48px; text-align:center; padding:24px 0; }
+
+  .detail-field {
+    padding:0 16px 12px;
+  }
+
+  .detail-field-label {
+    font-size:10px;
+    font-family:'IBM Plex Mono', monospace;
+    letter-spacing:0.12em;
+    color: var(--text-dim);
+    text-transform:uppercase;
+    margin-bottom:4px;
+  }
+
+  .detail-field-value {
+    font-size:13px;
+    color: var(--text-bright);
+    word-break:break-all;
+  }
+
+  .detail-actions {
+    padding:16px;
+    display:flex; flex-direction:column; gap:8px;
+    border-top:1px solid var(--border);
+    margin-top:8px;
+  }
+
+  .btn-action {
+    padding:8px 12px;
+    background: var(--bg);
+    border:1px solid var(--border);
+    color: var(--text);
+    font-size:12px; cursor:pointer;
+    font-family:'IBM Plex Sans', sans-serif;
+    transition:all 0.15s;
+    text-align:left;
+    display:flex; align-items:center; gap:8px;
+  }
+
+  .btn-action:hover { border-color:var(--accent); color:var(--accent); background:var(--accent-dim); }
+
+  /* EMPTY STATE */
+  .empty-state {
+    display:flex; flex-direction:column; align-items:center;
+    justify-content:center; padding:80px 20px;
+    color: var(--text-dim);
+    gap:12px;
+  }
+  .empty-state-icon { font-size:48px; opacity:0.3; }
+  .empty-state-text { font-size:14px; }
+  .empty-state-sub { font-size:12px; font-family:'IBM Plex Mono', monospace; opacity:0.6; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width:6px; height:6px; }
+  ::-webkit-scrollbar-track { background:var(--bg); }
+  ::-webkit-scrollbar-thumb { background:var(--border-active); }
+  ::-webkit-scrollbar-thumb:hover { background:var(--accent); }
+
+  /* LOADING */
+  .loading-bar {
+    height:2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    background-size:200% 100%;
+    animation:shimmer 1.2s infinite;
+  }
+  @keyframes shimmer { 0%{background-position:200%} 100%{background-position:-200%} }
+
+  /* NOTIFICATION */
+  .notification {
+    position:fixed; top:64px; right:20px;
+    padding:12px 16px;
+    background: var(--surface);
+    border:1px solid var(--border);
+    border-left:3px solid var(--accent);
+    font-size:13px;
+    font-family:'IBM Plex Mono', monospace;
+    color:var(--text);
+    transform:translateX(120%);
+    transition:transform 0.3s;
+    z-index:1000;
+    max-width:300px;
+  }
+  .notification.show { transform:translateX(0); }
+  .notification.error { border-left-color:var(--danger); }
+  .notification.success { border-left-color:var(--success); }
+
+  /* MOBILE FRIENDLY */
+  @media(max-width:768px){
+    .sidebar { display:none; }
+    .detail-panel { display:none; }
+    .file-row { grid-template-columns:24px 1fr 80px; }
+    .file-row .file-meta:nth-child(4),
+    .file-row .file-perms { display:none; }
+    .list-header { grid-template-columns:24px 1fr 80px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ░░░ LOGIN ░░░ -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="logo-area">
+      <div class="logo-icon">DV</div>
+      <div class="logo-text">
+        <h1>DataVault</h1>
+        <span>EXPLORADOR CORPORATIVO v2.1</span>
+      </div>
+    </div>
+
+    <div class="domain-badge">
+      <span class="status-dot"></span>
+      <span id="domain-label">CORP.LOCAL — Controlador activo</span>
+    </div>
+
+    <div class="field-group">
+      <label class="field-label">Usuario de dominio</label>
+      <input class="field-input" type="text" id="login-user" placeholder="usuario" autocomplete="username">
+    </div>
+
+    <div class="field-group">
+      <label class="field-label">Contraseña</label>
+      <input class="field-input" type="password" id="login-pass" placeholder="••••••••" autocomplete="current-password">
+    </div>
+
+    <button class="btn-login" onclick="doLogin()">INGRESAR AL SISTEMA</button>
+    <div class="error-msg" id="login-error">⚠ Credenciales incorrectas o sin permisos de acceso.</div>
+  </div>
+</div>
+
+<!-- ░░░ APP ░░░ -->
+<div id="app-screen">
+  <div class="loading-bar" id="loading-bar" style="display:none"></div>
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-brand">DataVault</div>
+
+    <div class="search-container">
+      <input class="search-input" type="text" id="global-search"
+        placeholder="Buscar en servidor de datos... (Ctrl+K)"
+        oninput="onSearchInput(this.value)"
+        onkeydown="if(event.key==='Enter')doSearch()">
+      <button class="search-btn" onclick="doSearch()">⌕</button>
+    </div>
+
+    <div class="search-filters">
+      <div class="filter-chip active" data-filter="all" onclick="setFilter(this,'all')">TODO</div>
+      <div class="filter-chip" data-filter="folder" onclick="setFilter(this,'folder')">📁 Carpetas</div>
+      <div class="filter-chip" data-filter="doc" onclick="setFilter(this,'doc')">📄 Docs</div>
+      <div class="filter-chip" data-filter="xls" onclick="setFilter(this,'xls')">📊 Excel</div>
+      <div class="filter-chip" data-filter="pdf" onclick="setFilter(this,'pdf')">📕 PDF</div>
+      <div class="filter-chip" data-filter="img" onclick="setFilter(this,'img')">🖼 Imágenes</div>
+    </div>
+
+    <div class="topbar-user">
+      <div class="user-pill">
+        <div class="user-avatar" id="user-avatar">?</div>
+        <span id="user-name-label" style="font-size:12px;font-family:'IBM Plex Mono',monospace">usuario</span>
+      </div>
+      <button class="btn-logout" onclick="doLogout()">SALIR</button>
+    </div>
+  </div>
+
+  <!-- LAYOUT -->
+  <div class="main-layout">
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="sidebar-section-title">Accesos rápidos</div>
+
+      <div class="sidebar-item active" onclick="navTo('root')">
+        <span class="sidebar-icon">🏠</span> Inicio
+      </div>
+      <div class="sidebar-item" onclick="navTo('recent')">
+        <span class="sidebar-icon">🕒</span> Recientes
+      </div>
+      <div class="sidebar-item" onclick="navTo('starred')">
+        <span class="sidebar-icon">⭐</span> Favoritos
+        <span class="sidebar-badge">3</span>
+      </div>
+
+      <div class="sidebar-divider"></div>
+      <div class="sidebar-section-title">Mis carpetas</div>
+
+      <div id="sidebar-folders"></div>
+
+      <div class="sidebar-divider"></div>
+      <div class="sidebar-section-title">Sistema</div>
+
+      <div class="sidebar-item" onclick="navTo('shared')">
+        <span class="sidebar-icon">🌐</span> Compartidas
+      </div>
+      <div class="sidebar-item" onclick="showInfo()">
+        <span class="sidebar-icon">ℹ</span> Info servidor
+      </div>
+    </div>
+
+    <!-- CONTENT -->
+    <div class="content-area">
+
+      <!-- BREADCRUMB -->
+      <div class="breadcrumb-bar" id="breadcrumb-bar">
+        <span class="breadcrumb-item" onclick="navTo('root')">\\SERVIDOR</span>
+        <span class="breadcrumb-sep">›</span>
+        <span class="breadcrumb-item current" id="bc-current">Datos</span>
+      </div>
+
+      <!-- FILES -->
+      <div class="file-area" id="file-area">
+
+        <div class="file-toolbar">
+          <span class="toolbar-info" id="toolbar-info">0 elementos</span>
+
+          <select class="sort-select" onchange="sortFiles(this.value)">
+            <option value="name">Ordenar: Nombre ↑</option>
+            <option value="name-desc">Nombre ↓</option>
+            <option value="date">Fecha ↓</option>
+            <option value="size">Tamaño ↓</option>
+            <option value="type">Tipo</option>
+          </select>
+
+          <div class="view-toggle">
+            <button class="view-btn active" id="list-btn" onclick="setView('list')">☰</button>
+            <button class="view-btn" id="grid-btn" onclick="setView('grid')">⊞</button>
+          </div>
+        </div>
+
+        <div id="file-content"></div>
+      </div>
+
+      <!-- STATUS BAR -->
+      <div class="statusbar">
+        <div class="statusbar-item">
+          <span class="status-indicator status-ok"></span>
+          Servidor: ONLINE
+        </div>
+        <div class="statusbar-item" id="sb-path">\\SERVIDOR\Datos</div>
+        <div class="statusbar-item" id="sb-selected">Nada seleccionado</div>
+        <div class="statusbar-item" style="margin-left:auto" id="sb-time"></div>
+      </div>
+    </div>
+
+    <!-- DETAIL PANEL -->
+    <div class="detail-panel hidden" id="detail-panel">
+      <div class="detail-header">
+        Detalles
+        <button class="detail-close" onclick="closeDetail()">✕</button>
+      </div>
+      <div id="detail-content"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- NOTIFICATION -->
+<div class="notification" id="notification"></div>
+
+<script>
+// ══════════════════════════════════════════════
+// DEMO DATA — En producción viene del backend FastAPI
+// ══════════════════════════════════════════════
+const DEMO_USERS = {
+  "juan": { pass:"123456", displayName:"Juan García", groups:["Contabilidad","RRHH_Read"], avatar:"JG" },
+  "maria": { pass:"123456", displayName:"María López", groups:["IT_Admin","Proyectos_RW"], avatar:"ML" },
+  "admin": { pass:"admin", displayName:"Administrador", groups:["Domain Admins"], avatar:"AD" }
+};
+
+// Árbol de carpetas con permisos simulados por grupo
+const FS_TREE = {
+  root: {
+    name:"Datos", path:"\\\\SERVIDOR\\Datos", icon:"📦",
+    children:[
+      { id:"contabilidad", name:"Contabilidad", icon:"📁", type:"folder", perm:"rw", size:"—", date:"2024-11-15", groups:["Contabilidad","Domain Admins"],
+        children:[
+          { id:"facturas24", name:"Facturas 2024", icon:"📁", type:"folder", perm:"rw", size:"—", date:"2025-01-10", groups:["Contabilidad","Domain Admins"], children:[
+            { id:"f001", name:"Factura_ENE_2024.xlsx", icon:"📊", type:"xls", perm:"rw", size:"48 KB", date:"2025-01-10", groups:["Contabilidad"] },
+            { id:"f002", name:"Factura_FEB_2024.xlsx", icon:"📊", type:"xls", perm:"rw", size:"52 KB", date:"2025-01-15", groups:["Contabilidad"] },
+            { id:"f003", name:"Factura_MAR_2024.xlsx", icon:"📊", type:"xls", perm:"rw", size:"49 KB", date:"2025-01-20", groups:["Contabilidad"] },
+          ]},
+          { id:"balances", name:"Balances", icon:"📁", type:"folder", perm:"r", size:"—", date:"2024-12-01", groups:["Contabilidad","Domain Admins"], children:[
+            { id:"b001", name:"Balance_Q3_2024.pdf", icon:"📕", type:"pdf", perm:"r", size:"210 KB", date:"2024-10-05", groups:["Contabilidad"] },
+            { id:"b002", name:"Balance_Q4_2024.pdf", icon:"📕", type:"pdf", perm:"r", size:"198 KB", date:"2025-01-05", groups:["Contabilidad"] },
+          ]}
+        ]
+      },
+      { id:"rrhh", name:"RRHH", icon:"📁", type:"folder", perm:"r", size:"—", date:"2025-02-20", groups:["RRHH_Read","RRHH_Admin","Domain Admins"],
+        children:[
+          { id:"legajos", name:"Legajos", icon:"📁", type:"folder", perm:"r", size:"—", date:"2025-02-10", groups:["RRHH_Admin"], children:[
+            { id:"l001", name:"Legajo_García_Juan.pdf", icon:"📕", type:"pdf", perm:"r", size:"1.2 MB", date:"2025-02-10", groups:["RRHH_Admin"] }
+          ]},
+          { id:"liquidaciones", name:"Liquidaciones", icon:"📁", type:"folder", perm:"r", size:"—", date:"2025-03-01", groups:["RRHH_Read","RRHH_Admin"], children:[
+            { id:"liq1", name:"Liquidacion_FEB_2025.xlsx", icon:"📊", type:"xls", perm:"r", size:"87 KB", date:"2025-03-01", groups:["RRHH_Read"] }
+          ]}
+        ]
+      },
+      { id:"proyectos", name:"Proyectos", icon:"📁", type:"folder", perm:"rw", size:"—", date:"2025-03-01", groups:["IT_Admin","Proyectos_RW","Domain Admins"],
+        children:[
+          { id:"proy_sira", name:"SIRA_Automatizacion", icon:"📁", type:"folder", perm:"rw", size:"—", date:"2025-02-15", groups:["IT_Admin","Proyectos_RW"], children:[
+            { id:"ps1", name:"Especificacion_Tecnica.docx", icon:"📄", type:"doc", perm:"rw", size:"340 KB", date:"2025-02-15", groups:["IT_Admin"] },
+            { id:"ps2", name:"Diagrama_Flujo_v2.png", icon:"🖼", type:"img", perm:"rw", size:"1.8 MB", date:"2025-02-20", groups:["IT_Admin","Proyectos_RW"] },
+            { id:"ps3", name:"Script_SIRA_v3.bat", icon:"⚙", type:"other", perm:"rw", size:"12 KB", date:"2025-03-01", groups:["IT_Admin"] },
+          ]},
+          { id:"proy_web", name:"Portal_Web", icon:"📁", type:"folder", perm:"rw", size:"—", date:"2025-03-01", groups:["IT_Admin"], children:[
+            { id:"pw1", name:"backend_server.py", icon:"🐍", type:"other", perm:"rw", size:"28 KB", date:"2025-03-02", groups:["IT_Admin"] },
+            { id:"pw2", name:"file_explorer.html", icon:"🌐", type:"other", perm:"rw", size:"95 KB", date:"2025-03-04", groups:["IT_Admin"] },
+          ]}
+        ]
+      },
+      { id:"compartido", name:"Compartido", icon:"🌐", type:"folder", perm:"rw", size:"—", date:"2025-01-01", groups:["Domain Users","Domain Admins"],
+        children:[
+          { id:"cp1", name:"Manual_Procedimientos.pdf", icon:"📕", type:"pdf", perm:"r", size:"5.4 MB", date:"2024-08-12", groups:["Domain Users"] },
+          { id:"cp2", name:"Formularios_AFIP.zip", icon:"📦", type:"other", perm:"r", size:"2.1 MB", date:"2025-01-15", groups:["Domain Users"] },
+          { id:"cp3", name:"Contactos_Proveedores.xlsx", icon:"📊", type:"xls", perm:"rw", size:"78 KB", date:"2025-02-28", groups:["Domain Users"] },
+        ]
+      }
+    ]
+  }
+};
+
+// ══ STATE ══
+let state = {
+  user: null,
+  currentPath: [],
+  currentItems: [],
+  selectedItem: null,
+  viewMode: 'list',
+  sortBy: 'name',
+  searchQuery: '',
+  activeFilter: 'all',
+  searchResults: null
+};
+
+// ══ AUTH ══
+function doLogin() {
+  const u = document.getElementById('login-user').value.trim().toLowerCase();
+  const p = document.getElementById('login-pass').value;
+  const err = document.getElementById('login-error');
+
+  /* En producción → POST /api/auth/login { username, password }
+     El backend valida con LDAP contra Active Directory y devuelve JWT */
+  if (DEMO_USERS[u] && DEMO_USERS[u].pass === p) {
+    state.user = { username: u, ...DEMO_USERS[u] };
+    err.style.display = 'none';
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app-screen').style.display = 'flex';
+    initApp();
+  } else {
+    err.style.display = 'block';
+    document.getElementById('login-pass').value = '';
+  }
+}
+
+function doLogout() {
+  document.getElementById('app-screen').style.display = 'none';
+  document.getElementById('login-screen').style.display = 'flex';
+  state = { user:null, currentPath:[], currentItems:[], selectedItem:null,
+            viewMode:'list', sortBy:'name', searchQuery:'', activeFilter:'all', searchResults:null };
+  document.getElementById('login-user').value = '';
+  document.getElementById('login-pass').value = '';
+}
+
+// ══ INIT ══
+function initApp() {
+  document.getElementById('user-name-label').textContent = state.user.username.toUpperCase();
+  document.getElementById('user-avatar').textContent = state.user.avatar;
+  buildSidebar();
+  navTo('root');
+  startClock();
+
+  document.getElementById('global-search').addEventListener('keydown', e => {
+    if(e.ctrlKey && e.key==='k'){ e.preventDefault(); document.getElementById('global-search').focus(); }
+  });
+}
+
+// ══ HELPERS ══
+function hasAccess(item) {
+  if (!item.groups) return true;
+  if (!state.user) return false;
+  return item.groups.some(g => state.user.groups.includes(g));
+}
+
+function getAccessibleChildren(parent) {
+  if (!parent.children) return [];
+  return parent.children.filter(hasAccess);
+}
+
+function flattenTree(node, query, filter) {
+  let results = [];
+  if (!node.children) return results;
+  for (const item of node.children) {
+    if (!hasAccess(item)) continue;
+    const nameMatch = item.name.toLowerCase().includes(query.toLowerCase());
+    const filterMatch = filter === 'all' || item.type === filter || (filter==='folder' && item.type==='folder');
+    if (nameMatch && filterMatch) results.push(item);
+    if (item.children) results = results.concat(flattenTree(item, query, filter));
+  }
+  return results;
+}
+
+function findById(node, id) {
+  if (node.id === id) return node;
+  if (node.children) {
+    for (const c of node.children) {
+      const found = findById(c, id);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+// ══ NAVIGATION ══
+function navTo(target) {
+  state.searchResults = null;
+  document.getElementById('global-search').value = '';
+  closeDetail();
+
+  if (target === 'root') {
+    state.currentPath = [];
+    renderFolder(FS_TREE.root);
+  } else if (target === 'recent') {
+    showEmptyState('🕒', 'Recientes', 'Función disponible en versión completa');
+  } else if (target === 'starred') {
+    showEmptyState('⭐', 'Favoritos', 'Marqué elementos con clic derecho');
+  } else if (target === 'shared') {
+    const shared = FS_TREE.root.children.find(c=>c.id==='compartido');
+    if(shared){ state.currentPath=[]; renderFolder(shared); }
+  } else {
+    // navigate by id
+    const node = findById(FS_TREE.root, target);
+    if (node && node.type === 'folder') {
+      state.currentPath.push(target);
+      renderFolder(node);
+    } else if (node) {
+      openFile(node);
+    }
+  }
+
+  // update sidebar
+  document.querySelectorAll('.sidebar-item').forEach(el => el.classList.remove('active'));
+}
+
+function openFolder(id) {
+  const node = findById(FS_TREE.root, id);
+  if (!node) return;
+  state.currentPath.push(id);
+  renderFolder(node);
+  closeDetail();
+}
+
+function openFile(item) {
+  selectItem(item);
+  showNotification(`📄 ${item.name} — Solo lectura demo`, 'info');
+}
+
+function buildBreadcrumb(node) {
+  const bar = document.getElementById('breadcrumb-bar');
+  bar.innerHTML = '';
+
+  const root = document.createElement('span');
+  root.className = 'breadcrumb-item';
+  root.textContent = '\\\\SERVIDOR';
+  root.onclick = ()=>navTo('root');
+  bar.appendChild(root);
+
+  // build path
+  let pathNodes = [];
+  function findPath(current, target, path) {
+    if (current.id === target.id) return [...path, current];
+    if (current.children) {
+      for (const c of current.children) {
+        const found = findPath(c, target, [...path, current]);
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+
+  const path = findPath(FS_TREE.root, node, []);
+  if (path) {
+    path.forEach((n, i) => {
+      const sep = document.createElement('span');
+      sep.className = 'breadcrumb-sep'; sep.textContent = ' › ';
+      bar.appendChild(sep);
+
+      const item = document.createElement('span');
+      item.className = 'breadcrumb-item' + (i === path.length-1 ? ' current' : '');
+      item.textContent = n.name;
+      if (i < path.length-1) item.onclick = ()=>{ state.currentPath=[]; openFolder(n.id); }
+      bar.appendChild(item);
+    });
+  }
+
+  document.getElementById('sb-path').textContent = '\\\\SERVIDOR\\' + node.name;
+}
+
+function renderFolder(node) {
+  buildBreadcrumb(node);
+  const items = getAccessibleChildren(node);
+  state.currentItems = items;
+  renderItems(items);
+}
+
+function renderItems(items) {
+  const sorted = sortItems([...items], state.sortBy);
+  const content = document.getElementById('file-content');
+  document.getElementById('toolbar-info').textContent =
+    `${sorted.length} elemento${sorted.length !== 1 ? 's' : ''} (con acceso: ${sorted.length})`;
+
+  if (!items.length) {
+    content.innerHTML = `<div class="empty-state">
+      <div class="empty-state-icon">📭</div>
+      <div class="empty-state-text">Carpeta vacía o sin acceso</div>
+      <div class="empty-state-sub">Sin elementos con tus permisos actuales</div>
+    </div>`;
+    return;
+  }
+
+  if (state.viewMode === 'list') {
+    content.innerHTML = `
+      <div class="list-header">
+        <span></span><span>NOMBRE</span><span>FECHA</span><span>TAMAÑO</span><span>PERMISOS</span>
+      </div>
+      <div class="file-list" id="file-list"></div>`;
+    const list = document.getElementById('file-list');
+    sorted.forEach(item => {
+      const row = document.createElement('div');
+      row.className = 'file-row' + (state.selectedItem?.id === item.id ? ' selected' : '');
+      row.innerHTML = `
+        <span class="file-icon">${item.icon}</span>
+        <span class="file-name">${item.name}</span>
+        <span class="file-meta">${item.date}</span>
+        <span class="file-meta">${item.size}</span>
+        <span class="file-perms ${item.perm==='rw'?'perm-rw':'perm-r'}">${item.perm==='rw'?'R/W':'R'}</span>`;
+      row.onclick = () => {
+        if(item.type==='folder') openFolder(item.id);
+        else selectItem(item);
+      };
+      list.appendChild(row);
+    });
+  } else {
+    content.innerHTML = `<div class="file-grid" id="file-grid"></div>`;
+    const grid = document.getElementById('file-grid');
+    sorted.forEach(item => {
+      const card = document.createElement('div');
+      card.className = 'file-card';
+      card.innerHTML = `
+        <div class="card-icon">${item.icon}</div>
+        <div class="card-name" title="${item.name}">${item.name}</div>
+        <div class="card-size">${item.size || item.date}</div>`;
+      card.onclick = () => {
+        if(item.type==='folder') openFolder(item.id);
+        else selectItem(item);
+      };
+      grid.appendChild(card);
+    });
+  }
+}
+
+// ══ SEARCH ENGINE ══
+let searchTimeout;
+function onSearchInput(val) {
+  clearTimeout(searchTimeout);
+  if (!val.trim()) { navTo('root'); return; }
+  searchTimeout = setTimeout(()=>doSearch(), 300);
+}
+
+function doSearch() {
+  const q = document.getElementById('global-search').value.trim();
+  if (!q) return;
+  state.searchQuery = q;
+  showLoading();
+  /* En producción → POST /api/search { query, filter, path }
+     El backend busca en índice SQLite preconstruido */
+  setTimeout(()=>{
+    hideLoading();
+    const results = flattenTree(FS_TREE.root, q, state.activeFilter);
+    renderSearchResults(results, q);
+  }, 250);
+}
+
+function renderSearchResults(results, query) {
+  state.searchResults = results;
+
+  // update breadcrumb
+  const bar = document.getElementById('breadcrumb-bar');
+  bar.innerHTML = `
+    <span class="breadcrumb-item" onclick="navTo('root')">\\\\SERVIDOR</span>
+    <span class="breadcrumb-sep"> › </span>
+    <span class="breadcrumb-item current">🔍 Resultados para "${query}"</span>`;
+
+  document.getElementById('toolbar-info').textContent = `${results.length} resultado${results.length!==1?'s':''} encontrado${results.length!==1?'s':''}`;
+  document.getElementById('sb-path').textContent = `Búsqueda: "${query}"`;
+
+  const content = document.getElementById('file-content');
+
+  if (!results.length) {
+    content.innerHTML = `<div class="empty-state">
+      <div class="empty-state-icon">🔍</div>
+      <div class="empty-state-text">Sin resultados para "${query}"</div>
+      <div class="empty-state-sub">Intentá con otro término o quitá los filtros</div>
+    </div>`;
+    return;
+  }
+
+  const hl = (text, q) => text.replace(new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`, 'gi'),
+    '<span class="result-highlight">$1</span>');
+
+  content.innerHTML = `
+    <div class="search-results-header">
+      <span class="results-count">${results.length} resultado${results.length!==1?'s':''} en \\\\SERVIDOR\\Datos</span>
+    </div>
+    <div class="list-header">
+      <span></span><span>NOMBRE</span><span>FECHA</span><span>TAMAÑO</span><span>PERMISOS</span>
+    </div>
+    <div class="file-list" id="file-list"></div>`;
+
+  const list = document.getElementById('file-list');
+  results.forEach(item => {
+    const row = document.createElement('div');
+    row.className = 'file-row';
+    row.innerHTML = `
+      <span class="file-icon">${item.icon}</span>
+      <span class="file-name">${hl(item.name, query)}</span>
+      <span class="file-meta">${item.date}</span>
+      <span class="file-meta">${item.size}</span>
+      <span class="file-perms ${item.perm==='rw'?'perm-rw':'perm-r'}">${item.perm==='rw'?'R/W':'R'}</span>`;
+    row.onclick = () => {
+      if(item.type==='folder') openFolder(item.id);
+      else selectItem(item);
+    };
+    list.appendChild(row);
+  });
+}
+
+// ══ FILTERS ══
+function setFilter(el, filter) {
+  document.querySelectorAll('.filter-chip').forEach(c=>c.classList.remove('active'));
+  el.classList.add('active');
+  state.activeFilter = filter;
+  if (state.searchQuery) doSearch();
+}
+
+// ══ SORTING ══
+function sortItems(items, by) {
+  return items.sort((a,b)=>{
+    // folders always first
+    if(a.type==='folder' && b.type!=='folder') return -1;
+    if(a.type!=='folder' && b.type==='folder') return 1;
+    if(by==='name') return a.name.localeCompare(b.name);
+    if(by==='name-desc') return b.name.localeCompare(a.name);
+    if(by==='date') return new Date(b.date)-new Date(a.date);
+    if(by==='size') return (parseInt(b.size)||0)-(parseInt(a.size)||0);
+    if(by==='type') return (a.type||'').localeCompare(b.type||'');
+    return 0;
+  });
+}
+
+function sortFiles(val) {
+  state.sortBy = val;
+  if (state.searchResults) renderSearchResults(state.searchResults, state.searchQuery);
+  else renderItems(state.currentItems);
+}
+
+// ══ VIEW MODE ══
+function setView(mode) {
+  state.viewMode = mode;
+  document.getElementById('list-btn').classList.toggle('active', mode==='list');
+  document.getElementById('grid-btn').classList.toggle('active', mode==='grid');
+  if (state.searchResults) renderSearchResults(state.searchResults, state.searchQuery);
+  else renderItems(state.currentItems);
+}
+
+// ══ DETAIL PANEL ══
+function selectItem(item) {
+  state.selectedItem = item;
+  document.getElementById('sb-selected').textContent = item.name;
+
+  const panel = document.getElementById('detail-panel');
+  panel.classList.remove('hidden');
+
+  const actions = item.perm==='rw'
+    ? `<button class="btn-action" onclick="showNotification('📥 Descargando...','info')">⬇ Descargar</button>
+       <button class="btn-action" onclick="showNotification('✏ Abriendo editor...','info')">✏ Editar</button>
+       <button class="btn-action" onclick="showNotification('📋 Copiado al portapapeles','success')">📋 Copiar ruta</button>
+       <button class="btn-action" style="color:var(--danger)" onclick="showNotification('🗑 Sin permisos demo','error')">🗑 Eliminar</button>`
+    : `<button class="btn-action" onclick="showNotification('📥 Descargando...','info')">⬇ Descargar</button>
+       <button class="btn-action" onclick="showNotification('📋 Copiado al portapapeles','success')">📋 Copiar ruta</button>`;
+
+  document.getElementById('detail-content').innerHTML = `
+    <div class="detail-icon">${item.icon}</div>
+    <div class="detail-field"><div class="detail-field-label">Nombre</div><div class="detail-field-value">${item.name}</div></div>
+    <div class="detail-field"><div class="detail-field-label">Tipo</div><div class="detail-field-value">${item.type.toUpperCase()}</div></div>
+    <div class="detail-field"><div class="detail-field-label">Tamaño</div><div class="detail-field-value">${item.size}</div></div>
+    <div class="detail-field"><div class="detail-field-label">Modificado</div><div class="detail-field-value">${item.date}</div></div>
+    <div class="detail-field"><div class="detail-field-label">Permisos</div>
+      <div class="detail-field-value ${item.perm==='rw'?'perm-rw':'perm-r'}">${item.perm==='rw'?'✅ Lectura y Escritura':'👁 Solo Lectura'}</div>
+    </div>
+    <div class="detail-field"><div class="detail-field-label">Grupos con acceso</div>
+      <div class="detail-field-value" style="font-size:11px;font-family:'IBM Plex Mono',monospace">${(item.groups||[]).join(', ')}</div>
+    </div>
+    <div class="detail-actions">${actions}</div>`;
+}
+
+function closeDetail() {
+  document.getElementById('detail-panel').classList.add('hidden');
+  state.selectedItem = null;
+  document.getElementById('sb-selected').textContent = 'Nada seleccionado';
+}
+
+// ══ SIDEBAR ══
+function buildSidebar() {
+  const container = document.getElementById('sidebar-folders');
+  const accessible = getAccessibleChildren(FS_TREE.root);
+  container.innerHTML = '';
+  accessible.filter(i=>i.type==='folder').forEach(f=>{
+    const div = document.createElement('div');
+    div.className='sidebar-item';
+    div.innerHTML=`<span class="sidebar-icon">${f.icon}</span> ${f.name}`;
+    div.onclick=()=>{ openFolder(f.id); document.querySelectorAll('.sidebar-item').forEach(s=>s.classList.remove('active')); div.classList.add('active'); };
+    container.appendChild(div);
+  });
+}
+
+// ══ UTILS ══
+function showEmptyState(icon, title, sub) {
+  document.getElementById('file-content').innerHTML = `
+    <div class="empty-state">
+      <div class="empty-state-icon">${icon}</div>
+      <div class="empty-state-text">${title}</div>
+      <div class="empty-state-sub">${sub}</div>
+    </div>`;
+  document.getElementById('toolbar-info').textContent = '';
+}
+
+function showInfo() {
+  showNotification('🖥 Servidor: SRV-DATOS01 | IP: 192.168.1.10 | Dominio: CORP.LOCAL', 'info');
+}
+
+function showLoading() { document.getElementById('loading-bar').style.display='block'; }
+function hideLoading() { document.getElementById('loading-bar').style.display='none'; }
+
+function showNotification(msg, type='info') {
+  const n = document.getElementById('notification');
+  n.textContent = msg;
+  n.className = `notification ${type} show`;
+  setTimeout(()=>n.classList.remove('show'), 3000);
+}
+
+function startClock() {
+  function tick(){ document.getElementById('sb-time').textContent = new Date().toLocaleTimeString('es-AR'); }
+  tick(); setInterval(tick, 1000);
+}
+
+// ── Login on Enter ──
+document.addEventListener('keydown', e=>{
+  if(e.key==='Enter' && document.getElementById('login-screen').style.display!=='none') doLogin();
+});
+</script>
+</body>
+</html>
